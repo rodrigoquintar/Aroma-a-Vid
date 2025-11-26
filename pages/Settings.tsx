@@ -1,7 +1,7 @@
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { Save, UserCircle, Building, CreditCard, Lock } from 'lucide-react';
+import { Save, UserCircle, Building, CreditCard, Lock, Download, Upload, Database, AlertCircle } from 'lucide-react';
 
 const Settings: React.FC = () => {
   const { currentUser, switchUser } = useApp();
@@ -19,6 +19,9 @@ const Settings: React.FC = () => {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
 
+  // Backup State
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const handleSave = () => {
       alert("Configuración guardada correctamente");
   };
@@ -31,14 +34,76 @@ const Settings: React.FC = () => {
   };
 
   const verifyPin = () => {
-    // Hardcoded PIN for demo purposes
-    if (pin === '1234') {
+    // Contraseña establecida: 0209
+    if (pin === '0209') {
         switchUser('admin');
         setShowPinModal(false);
     } else {
         setError('Contraseña incorrecta');
         setPin('');
     }
+  };
+
+  // --- BACKUP LOGIC ---
+  const handleExportData = () => {
+      // Collect all data from localStorage
+      const dataToExport = {
+          rooms: localStorage.getItem('AROMA_ROOMS'),
+          clients: localStorage.getItem('AROMA_CLIENTS'),
+          products: localStorage.getItem('AROMA_PRODUCTS'),
+          maintenance: localStorage.getItem('AROMA_MAINTENANCE'),
+          reservations: localStorage.getItem('AROMA_RESERVATIONS'),
+          sales: localStorage.getItem('AROMA_SALES'),
+          exportDate: new Date().toISOString()
+      };
+
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport));
+      const downloadAnchorNode = document.createElement('a');
+      downloadAnchorNode.setAttribute("href", dataStr);
+      downloadAnchorNode.setAttribute("download", `backup_aroma_avid_${new Date().toISOString().split('T')[0]}.json`);
+      document.body.appendChild(downloadAnchorNode);
+      downloadAnchorNode.click();
+      downloadAnchorNode.remove();
+  };
+
+  const handleImportClick = () => {
+      fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+          try {
+              const json = JSON.parse(event.target?.result as string);
+              
+              // Validate minimal structure
+              if (!json.rooms || !json.clients) {
+                  alert("Error: El archivo no parece ser una copia de seguridad válida.");
+                  return;
+              }
+
+              if (window.confirm("ATENCIÓN: Esto reemplazará TODOS los datos actuales con los del archivo. ¿Desea continuar?")) {
+                  if (json.rooms) localStorage.setItem('AROMA_ROOMS', json.rooms);
+                  if (json.clients) localStorage.setItem('AROMA_CLIENTS', json.clients);
+                  if (json.products) localStorage.setItem('AROMA_PRODUCTS', json.products);
+                  if (json.maintenance) localStorage.setItem('AROMA_MAINTENANCE', json.maintenance);
+                  if (json.reservations) localStorage.setItem('AROMA_RESERVATIONS', json.reservations);
+                  if (json.sales) localStorage.setItem('AROMA_SALES', json.sales);
+                  
+                  alert("Datos restaurados con éxito. La aplicación se reiniciará.");
+                  window.location.reload();
+              }
+          } catch (err) {
+              console.error(err);
+              alert("Error al leer el archivo. Asegúrese de que sea un .json válido.");
+          }
+      };
+      reader.readAsText(file);
+      // Reset input
+      e.target.value = '';
   };
 
   return (
@@ -78,6 +143,46 @@ const Settings: React.FC = () => {
                     Nota: En modo Recepcionista, los módulos de <strong>Finanzas, Control de Stock y Reportes</strong> están ocultos.
                 </div>
             )}
+        </div>
+
+        {/* Data Management / Backup */}
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 md:col-span-2">
+            <div className="flex items-center gap-3 mb-4 border-b border-slate-100 pb-3">
+                <Database className="text-emerald-600" size={24} />
+                <h3 className="text-xl font-bold text-slate-800">Gestión de Datos y Copias de Seguridad</h3>
+            </div>
+            
+            <div className="bg-blue-50 border border-blue-100 p-4 rounded-lg mb-6 flex items-start">
+                 <AlertCircle className="text-blue-500 mt-1 mr-3 flex-shrink-0" size={20} />
+                 <p className="text-sm text-blue-800">
+                    <strong>Importante para su Negocio:</strong> Los datos se guardan en este navegador. 
+                    Se recomienda descargar una copia de seguridad semanalmente para evitar pérdida de datos si su computadora falla o se borra el historial.
+                 </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-4">
+                <button 
+                    onClick={handleExportData}
+                    className="flex-1 bg-slate-800 text-white py-3 px-4 rounded-lg hover:bg-slate-900 transition flex items-center justify-center font-medium shadow-sm"
+                >
+                    <Download size={18} className="mr-2" />
+                    Descargar Copia de Seguridad
+                </button>
+                <button 
+                    onClick={handleImportClick}
+                    className="flex-1 bg-white border border-slate-300 text-slate-700 py-3 px-4 rounded-lg hover:bg-slate-50 transition flex items-center justify-center font-medium shadow-sm"
+                >
+                    <Upload size={18} className="mr-2" />
+                    Restaurar / Importar Datos
+                </button>
+                <input 
+                    type="file" 
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    accept=".json"
+                    className="hidden"
+                />
+            </div>
         </div>
 
         {/* General Info */}
@@ -171,9 +276,6 @@ const Settings: React.FC = () => {
                     >
                         Ingresar
                     </button>
-                </div>
-                <div className="mt-4 text-xs text-slate-400">
-                    Clave por defecto: 1234
                 </div>
             </div>
         </div>
