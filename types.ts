@@ -43,7 +43,7 @@ export interface Client {
   id: string;
   firstName: string;
   lastName: string;
-  documentNumber: string; // Changed from email preference
+  documentNumber: string; 
   email?: string;
   phone: string;
 }
@@ -57,8 +57,9 @@ export interface Reservation {
   status: ReservationStatus;
   totalAmount: number;
   deposit?: number; // Seña
+  discount?: number; // Porcentaje de descuento (0-100)
   paymentStatus: PaymentStatus;
-  storeCharges: number; // Simplified for demo
+  storeCharges: number; 
 }
 
 export interface Product {

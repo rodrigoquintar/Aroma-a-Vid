@@ -3,10 +3,10 @@ import { Room, RoomStatus, Client, Product, Reservation, ReservationStatus, Paym
 
 export const INITIAL_ROOMS: Room[] = [
   { id: '101', number: 'Depto 1', type: 'Suite Familiar', capacity: 4, pricePerNight: 120, status: RoomStatus.AVAILABLE, description: 'Vista al lago, cama king' },
-  { id: '102', number: 'Depto 2', type: 'Suite Familiar', capacity: 4, pricePerNight: 120, status: RoomStatus.OCCUPIED, description: 'Cerca de la piscina' },
-  { id: '103', number: 'Depto 3', type: 'Doble Standard', capacity: 2, pricePerNight: 80, status: RoomStatus.CLEANING, description: 'Ideal parejas' },
+  { id: '102', number: 'Depto 2', type: 'Suite Familiar', capacity: 4, pricePerNight: 120, status: RoomStatus.AVAILABLE, description: 'Cerca de la piscina' },
+  { id: '103', number: 'Depto 3', type: 'Doble Standard', capacity: 2, pricePerNight: 80, status: RoomStatus.AVAILABLE, description: 'Ideal parejas' },
   { id: '104', number: 'Depto 4', type: 'Doble Standard', capacity: 2, pricePerNight: 80, status: RoomStatus.AVAILABLE, description: 'Privacidad total' },
-  { id: '105', number: 'Depto 5', type: 'Eco Lodge', capacity: 3, pricePerNight: 100, status: RoomStatus.MAINTENANCE, description: 'Experiencia rústica' },
+  { id: '105', number: 'Depto 5', type: 'Eco Lodge', capacity: 3, pricePerNight: 100, status: RoomStatus.AVAILABLE, description: 'Experiencia rústica' },
   { id: '106', number: 'Depto 6', type: 'Eco Lodge', capacity: 3, pricePerNight: 100, status: RoomStatus.AVAILABLE, description: 'Junto al bosque' },
 ];
 
@@ -31,18 +31,5 @@ export const INITIAL_MAINTENANCE_ITEMS: MaintenanceItem[] = [
   { id: 'm5', name: 'Focos LED', category: 'Electricidad', stock: 12, unit: 'unidades', minStock: 4 },
 ];
 
-// Mocking a reservation for the occupied room
-export const INITIAL_RESERVATIONS: Reservation[] = [
-  {
-    id: 'r1',
-    clientId: 'c1',
-    roomId: '102',
-    checkIn: new Date(new Date().setDate(new Date().getDate() - 1)).toISOString().split('T')[0], // Yesterday
-    checkOut: new Date(new Date().setDate(new Date().getDate() + 2)).toISOString().split('T')[0], // In 2 days
-    status: ReservationStatus.CHECKED_IN,
-    totalAmount: 360,
-    deposit: 100,
-    paymentStatus: PaymentStatus.PARTIAL,
-    storeCharges: 15.50
-  }
-];
+// Empty reservations to start fresh
+export const INITIAL_RESERVATIONS: Reservation[] = [];

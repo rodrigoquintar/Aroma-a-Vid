@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { ReservationStatus, Reservation, RoomStatus, PaymentStatus, Room, Client } from '../types';
-import { Search, Plus, Filter, LogIn, LogOut, CreditCard, ChevronLeft, ChevronRight, UserPlus, Trash2 } from 'lucide-react';
+import { Search, Plus, Filter, LogIn, LogOut, CreditCard, ChevronLeft, ChevronRight, UserPlus, Trash2, AlertTriangle } from 'lucide-react';
 
 // Custom Mini Calendar Component for Date Selection
 const MiniCalendar = ({ 
@@ -38,8 +38,6 @@ const MiniCalendar = ({
 
     const handlePrevMonth = (e: React.MouseEvent) => {
         e.preventDefault();
-        // Prevent going back if previous month is completely in the past? 
-        // For simplicity, we allow navigating months, but disable individual days.
         setViewDate(new Date(year, month - 1, 1));
     };
 
@@ -92,7 +90,6 @@ const MiniCalendar = ({
                     const isToday = dateToCheck.getTime() === today.getTime();
                     
                     // Check if selected
-                    // Need consistent string format YYYY-MM-DD
                     const mStr = (month + 1).toString().padStart(2, '0');
                     const dStr = day.toString().padStart(2, '0');
                     const dateStr = `${year}-${mStr}-${dStr}`;
@@ -124,9 +121,13 @@ const MiniCalendar = ({
 };
 
 const Bookings: React.FC = () => {
-  const { reservations, rooms, clients, updateReservationStatus, addReservation, addClient } = useApp();
+  const { reservations, rooms, clients, updateReservationStatus, addReservation, addClient, deleteReservation } = useApp();
   const [filter, setFilter] = useState('all');
   const [showModal, setShowModal] = useState(false);
+
+  // Delete State
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [reservationToDelete, setReservationToDelete] = useState<string | null>(null);
 
   // --- New Reservation State ---
   const [dates, setDates] = useState<{checkIn: string, checkOut: string}>({ checkIn: '', checkOut: '' });
@@ -134,6 +135,7 @@ const Bookings: React.FC = () => {
   const [selectedRoomId, setSelectedRoomId] = useState<string>('');
   const [selectedClientId, setSelectedClientId] = useState<string>('');
   const [deposit, setDeposit] = useState<number>(0);
+  const [discount, setDiscount] = useState<number>(0);
   
   // New Client State within Modal
   const [isAddingClient, setIsAddingClient] = useState(false);
@@ -155,35 +157,30 @@ const Bookings: React.FC = () => {
     setSelectedRoomId('');
     setSelectedClientId('');
     setDeposit(0);
+    setDiscount(0);
     setIsAddingClient(false);
     setNewClient({ firstName: '', lastName: '', phone: '', documentNumber: '' });
     setShowModal(false);
   };
 
   const checkAvailability = () => {
-      // Validate dates
       if (dates.checkIn > dates.checkOut) {
-          // If user selects a checkout date before checkin, just clear available rooms
           setAvailableRooms([]);
           return;
       }
 
-      // Logic to find rooms NOT occupied during these dates
       const start = new Date(dates.checkIn + 'T00:00:00');
       const end = new Date(dates.checkOut + 'T00:00:00');
 
       const available = rooms.filter(room => {
-          // Check if this room has any conflicting reservation
           const hasConflict = reservations.some(res => {
               if (res.roomId !== room.id || res.status === ReservationStatus.CANCELLED) return false;
               
               const resStart = new Date(res.checkIn + 'T00:00:00');
               const resEnd = new Date(res.checkOut + 'T00:00:00');
 
-              // Overlap check: (StartA < EndB) and (EndA > StartB)
               return start < resEnd && end > resStart;
           });
-          
           return !hasConflict;
       });
 
@@ -220,9 +217,13 @@ const Bookings: React.FC = () => {
      const room = rooms.find(r => r.id === selectedRoomId);
      if(!room) return;
 
-     // Calculate days diff
+     // Calculate Total with Discount
      const diffTime = Math.abs(new Date(dates.checkOut).getTime() - new Date(dates.checkIn).getTime());
      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+     
+     const subtotal = diffDays * room.pricePerNight;
+     const discountAmount = subtotal * (discount / 100);
+     const finalTotal = subtotal - discountAmount;
      
      const res: Reservation = {
          id: `r${Date.now()}`, // Simple ID
@@ -231,13 +232,28 @@ const Bookings: React.FC = () => {
          checkIn: dates.checkIn,
          checkOut: dates.checkOut,
          status: ReservationStatus.CONFIRMED,
-         totalAmount: diffDays * room.pricePerNight,
+         totalAmount: finalTotal,
          deposit: deposit,
+         discount: discount,
          paymentStatus: PaymentStatus.PENDING,
          storeCharges: 0
      };
      addReservation(res);
      resetModal();
+  };
+
+  const requestDelete = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    setReservationToDelete(id);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = () => {
+    if (reservationToDelete) {
+        deleteReservation(reservationToDelete);
+        setShowDeleteModal(false);
+        setReservationToDelete(null);
+    }
   };
 
   const filteredReservations = filter === 'all' 
@@ -333,8 +349,9 @@ const Bookings: React.FC = () => {
                         </td>
                         <td className="p-4 text-slate-800 font-bold">
                             ${res.totalAmount + (res.storeCharges || 0)}
+                            {res.discount ? <span className="block text-[10px] text-green-600 font-normal">(-{res.discount}%)</span> : null}
                         </td>
-                        <td className="p-4 text-right">
+                        <td className="p-4 text-right flex justify-end items-center">
                             {res.status === ReservationStatus.CONFIRMED && (
                                 <button 
                                     onClick={() => updateReservationStatus(res.id, ReservationStatus.CHECKED_IN)}
@@ -353,6 +370,13 @@ const Bookings: React.FC = () => {
                                     <LogOut size={18} />
                                 </button>
                             )}
+                            <button 
+                                onClick={(e) => requestDelete(e, res.id)}
+                                title="Eliminar Reserva"
+                                className="p-2 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors"
+                            >
+                                <Trash2 size={18} />
+                            </button>
                         </td>
                     </tr>
                   );
@@ -365,7 +389,7 @@ const Bookings: React.FC = () => {
         </div>
       </div>
 
-      {/* SINGLE SCREEN NEW RESERVATION MODAL */}
+      {/* NEW RESERVATION MODAL */}
       {showModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
               <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
@@ -389,7 +413,7 @@ const Bookings: React.FC = () => {
                            />
                        </div>
 
-                       {/* 2. Available Departments - DROPDOWN */}
+                       {/* 2. Available Departments */}
                        <div className="border-t border-slate-100 pt-4">
                           <label className="block text-sm font-medium text-slate-700 mb-2">Seleccionar Departamento</label>
                           {!dates.checkIn || !dates.checkOut ? (
@@ -416,7 +440,7 @@ const Bookings: React.FC = () => {
                           )}
                        </div>
 
-                       {/* 3. Client Selection & Creation */}
+                       {/* 3. Client Selection */}
                        <div className="border-t border-slate-100 pt-4">
                            <div className="flex justify-between items-end mb-2">
                                 <label className="block text-sm font-medium text-slate-700">Cliente</label>
@@ -453,18 +477,34 @@ const Bookings: React.FC = () => {
                            )}
                        </div>
                        
-                       {/* 4. Deposit */}
-                       <div className="border-t border-slate-100 pt-4">
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Seña (Monto abonado)</label>
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">$</span>
-                                <input 
-                                    type="number" 
-                                    className="w-full border rounded-lg p-2 pl-6 focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 bg-white" 
-                                    value={deposit}
-                                    onChange={e => setDeposit(Number(e.target.value))}
-                                />
-                            </div>
+                       {/* 4. Deposit & Discount */}
+                       <div className="border-t border-slate-100 pt-4 grid grid-cols-2 gap-4">
+                           <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Seña (Monto abonado)</label>
+                                <div className="relative">
+                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">$</span>
+                                    <input 
+                                        type="number" 
+                                        className="w-full border rounded-lg p-2 pl-6 focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 bg-white" 
+                                        value={deposit}
+                                        onChange={e => setDeposit(Number(e.target.value))}
+                                    />
+                                </div>
+                           </div>
+                           <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Descuento (%)</label>
+                                <div className="relative">
+                                    <input 
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        className="w-full border rounded-lg p-2 pr-6 focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 bg-white" 
+                                        value={discount}
+                                        onChange={e => setDiscount(Number(e.target.value))}
+                                    />
+                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">%</span>
+                                </div>
+                           </div>
                        </div>
                   </div>
 
@@ -480,6 +520,36 @@ const Bookings: React.FC = () => {
                   </div>
               </div>
           </div>
+      )}
+
+      {/* DELETE MODAL */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 px-4 backdrop-blur-sm">
+            <div className="bg-white p-6 rounded-xl w-full max-w-sm shadow-2xl text-center">
+                <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-600">
+                    <AlertTriangle size={32} />
+                </div>
+                <h3 className="text-xl font-bold text-slate-800 mb-2">¿Eliminar Reserva?</h3>
+                <p className="text-slate-500 mb-6 text-sm">
+                    Esta acción es irreversible. ¿Está seguro de que desea eliminar esta reserva?
+                </p>
+                
+                <div className="flex gap-3 justify-center">
+                    <button 
+                        onClick={() => setShowDeleteModal(false)}
+                        className="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-lg font-semibold hover:bg-slate-200 transition-colors"
+                    >
+                        Cancelar
+                    </button>
+                    <button 
+                        onClick={confirmDelete}
+                        className="flex-1 py-2.5 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 shadow-md transition-colors"
+                    >
+                        Sí, Eliminar
+                    </button>
+                </div>
+            </div>
+        </div>
       )}
     </div>
   );

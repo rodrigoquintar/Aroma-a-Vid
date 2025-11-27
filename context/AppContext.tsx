@@ -29,6 +29,7 @@ interface AppContextType {
   deleteClient: (clientId: string) => void;
   // Reservation Actions
   addReservation: (reservation: Reservation) => void;
+  deleteReservation: (reservationId: string) => void;
   updateReservationStatus: (reservationId: string, status: ReservationStatus) => void;
   // Sale Actions
   addSale: (sale: Sale) => void;
@@ -118,6 +119,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setReservations(prev => [...prev, reservation]);
   };
 
+  const deleteReservation = (reservationId: string) => {
+    setReservations(prev => prev.filter(r => String(r.id) !== String(reservationId)));
+  };
+
   const updateReservationStatus = (reservationId: string, status: ReservationStatus) => {
     setReservations(prev => prev.map(r => {
         if (String(r.id) === String(reservationId)) {
@@ -196,6 +201,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       addClient,
       deleteClient,
       addReservation,
+      deleteReservation,
       updateReservationStatus,
       addSale,
       addProduct,
